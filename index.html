@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>リクエストガチャ</title>
+<style>
+:root{color-scheme:dark;--bg:#111318;--panel:#1c2029;--muted:#9ba3b4;--line:#303746;--accent:#8b9cff}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:#f4f5f8;font:16px/1.6 system-ui,sans-serif}
+main{max-width:760px;margin:0 auto;padding:28px 18px 60px}.top{display:flex;justify-content:space-between;align-items:center;gap:12px}
+h1{font-size:25px;margin:0}.sub{color:var(--muted);font-size:13px;margin-top:4px}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:20px;margin-top:20px}
+.result{min-height:210px;display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center}
+.kicker{color:var(--muted);font-size:13px}.who{font-size:14px;color:#c4c9d5;margin-top:12px}
+.content{font-size:23px;font-weight:700;white-space:pre-wrap;overflow-wrap:anywhere;margin:14px 0}
+button{border:0;border-radius:12px;padding:13px 18px;background:var(--accent);color:#101321;font-weight:750;font-size:15px;cursor:pointer}
+button:disabled{opacity:.45;cursor:not-allowed}.actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:16px}
+.secondary{background:#303746;color:#f4f5f8}.stats{display:flex;justify-content:space-between;color:var(--muted);font-size:13px}
+.list{display:grid;gap:10px;margin-top:14px}.item{border:1px solid var(--line);border-radius:12px;padding:12px}
+.item .body{white-space:pre-wrap;overflow-wrap:anywhere}.item small{color:var(--muted)}
+a{color:#aebaff}.notice{color:var(--muted);font-size:13px}
+.error{color:#ffaaaa}
+</style></head>
+<body><main>
+<div class="top"><div><h1>🎲 リクエストガチャ</h1><div class="sub">Discordのリクエストをランダムに1件抽選</div></div><button class="secondary" onclick="load()">更新</button></div>
+<section class="panel">
+<div class="stats"><span id="count">読み込み中…</span><span id="status">接続確認中</span></div>
+<div class="result" id="result"><div class="kicker">抽選結果</div><div class="content">まだ抽選していません</div><div class="notice">ボタンを押すと、登録済み投稿から1件選びます。</div></div>
+<button id="draw" style="width:100%" onclick="draw()">抽選する</button>
+<div class="actions"><button class="secondary" onclick="load()">投稿一覧を更新</button></div>
+</section>
+<section class="panel"><h2 style="font-size:18px;margin:0">登録されたリクエスト</h2><div class="notice">新着投稿はBotが検知すると自動で追加されます。</div><div id="list" class="list"></div></section>
+<p class="notice">抽選は毎回すべての投稿を対象にします。同じ投稿が再び当たることがあります。抽選履歴はこの試作版では保存しません。</p>
+</main>
+<script>
+let entries=[];
+async function load(){
+ const status=document.getElementById('status');
+ try{
+  const r=await fetch('/api/requests'); if(!r.ok) throw new Error('APIエラー');
+  entries=await r.json();
+  document.getElementById('count').textContent=`登録済み ${entries.length} 件`;
+  status.textContent='同期中';
+  document.getElementById('draw').disabled=!entries.length;
+  document.getElementById('list').innerHTML=entries.slice(0,30).map(x=>`<div class="item"><small>${esc(x.author)} ・ ${new Date(x.created_at).toLocaleString('ja-JP')}</small><div class="body">${esc(x.content)}</div><small><a href="${esc(x.message_url)}" target="_blank" rel="noopener">Discordで元投稿を開く ↗</a></small></div>`).join('') || '<div class="notice">まだ投稿がありません。</div>';
+  status.textContent='API接続済み';
+ }catch(e){status.textContent='未接続';document.getElementById('count').textContent='サーバー未起動';document.getElementById('list').innerHTML='<div class="error">バックエンドを起動するとDiscordの投稿が表示されます。</div>';}
+}
+function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+function draw(){
+ if(!entries.length)return;
+ const x=entries[Math.floor(Math.random()*entries.length)];
+ document.getElementById('result').innerHTML=`<div class="kicker">今回のお題</div><div class="content">${esc(x.content)}</div><div class="who">リクエスト投稿者：${esc(x.author)}</div><div class="actions"><a href="${esc(x.message_url)}" target="_blank" rel="noopener">元のDiscord投稿を開く ↗</a></div>`;
+}
+load();setInterval(load,15000);
+</script></body></html>
